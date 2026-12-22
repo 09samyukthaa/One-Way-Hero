@@ -7,6 +7,14 @@
   const PIXEL = 8;
   const GROUND_Y = LOGICAL_HEIGHT - 112;
 
+  const PLATFORMS = [
+    { x: 240, y: GROUND_Y - 88, width: 180, height: 28, oneWayDir: 1 },
+    { x: 480, y: GROUND_Y - 172, width: 150, height: 24, oneWayDir: -1 },
+    { x: 690, y: GROUND_Y - 252, width: 200, height: 32, oneWayDir: 1 },
+    { x: 950, y: GROUND_Y - 160, width: 140, height: 26, oneWayDir: null },
+    { x: 1080, y: GROUND_Y - 82, width: 160, height: 28, oneWayDir: -1 },
+  ];
+
   const canvas = document.getElementById("gameCanvas");
   if (!canvas) {
     throw new Error("Could not find #gameCanvas element.");
@@ -72,6 +80,7 @@
       jumpForce: -580,
       gravity: 1450,
       onGround: true,
+      standingPlatform: null,
       facing: 1,
       animState: "idle",
     };
@@ -222,10 +231,19 @@
         }
       }
 
+      // Block movement in the opposite direction on directional platforms
+      if (p.onGround && p.standingPlatform && p.standingPlatform.oneWayDir !== null) {
+        const allowedDir = p.standingPlatform.oneWayDir;
+        if ((allowedDir === 1 && p.vx < 0) || (allowedDir === -1 && p.vx > 0)) {
+          p.vx = 0;
+        }
+      }
+
       // Single jump only when grounded (prevents double jump)
       if (keys.jumpPressed && p.onGround) {
         p.vy = p.jumpForce;
         p.onGround = false;
+        p.standingPlatform = null;
       }
       keys.jumpPressed = false;
     } else {
@@ -244,8 +262,11 @@
     }
 
     // Gravity & vertical movement
+    const prevBottom = p.y + p.height;
     p.vy += p.gravity * dt;
     p.y += p.vy * dt;
+    p.onGround = false;
+    p.standingPlatform = null;
 
     // Top boundary clamp
     if (p.y < 0) {
@@ -253,13 +274,26 @@
       p.vy = 0;
     }
 
+    // Platform landing detection (one-way from above)
+    if (p.vy >= 0) {
+      for (const plat of PLATFORMS) {
+        const overlapsX = p.x + p.width > plat.x && p.x < plat.x + plat.width;
+        const crossedTop = prevBottom <= plat.y + 12 && p.y + p.height >= plat.y;
+        if (overlapsX && crossedTop) {
+          p.y = plat.y - p.height;
+          p.vy = 0;
+          p.onGround = true;
+          p.standingPlatform = plat;
+          break;
+        }
+      }
+    }
+
     // Ground landing detection
     if (p.y + p.height >= GROUND_Y) {
       p.y = GROUND_Y - p.height;
       p.vy = 0;
       p.onGround = true;
-    } else {
-      p.onGround = false;
     }
 
     // Animation state
@@ -305,15 +339,48 @@
     drawPixelRect(x + s * 4, y - s * 3, s * 3, s, color);
   }
 
-  function drawPlatform(x, y, width, height, theme) {
+  function drawDirectionArrows(x, y, width, height, dir) {
+    const arrowColor = dir === 1 ? "#38bdf8" : "#fb923c";
+    const cy = Math.round(y + height * 0.5 + 3);
+    const step = 34;
+
+    ctx.save();
+    ctx.fillStyle = arrowColor;
+    ctx.font = 'bold 16px "Courier New", Courier, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    const symbol = dir === 1 ? "▶" : "◀";
+    for (let ax = x + 22; ax <= x + width - 22; ax += step) {
+      ctx.fillText(symbol, ax, cy);
+    }
+    ctx.restore();
+  }
+
+  function drawPlatform(x, y, width, height, theme, oneWayDir = null) {
+    // Crisp dark pixel border
+    drawPixelRect(x - 2, y - 2, width + 4, height + 4, "#0b0e1a");
+
+    // Dirt/stone body
     drawPixelRect(x, y, width, height, theme.dirt);
     drawPixelRect(x, y + PIXEL * 2, width, height - PIXEL * 2, theme.dirtDark);
-    drawPixelRect(x, y, width, PIXEL * 2, theme.grass);
-    drawPixelRect(x, y, width, PIXEL, theme.grassHighlight);
 
-    // Pixel brick/stone accents
-    for (let px = x + PIXEL * 2; px < x + width - PIXEL * 2; px += PIXEL * 6) {
-      drawPixelRect(px, y + PIXEL * 4, PIXEL * 3, PIXEL * 2, "rgba(0, 0, 0, 0.18)");
+    // Grass top & highlight (or directional top accent)
+    const topColor = oneWayDir === 1 ? "#0284c7" : oneWayDir === -1 ? "#ea580c" : theme.grass;
+    const topHighlight = oneWayDir === 1 ? "#38bdf8" : oneWayDir === -1 ? "#fb923c" : theme.grassHighlight;
+    drawPixelRect(x, y, width, PIXEL * 2, topColor);
+    drawPixelRect(x, y, width, PIXEL, topHighlight);
+
+    // Pixel brick/stone texture
+    for (let px = x + PIXEL; px < x + width - PIXEL * 3; px += PIXEL * 5) {
+      drawPixelRect(px, y + PIXEL * 2.5, PIXEL * 3, PIXEL, "rgba(0, 0, 0, 0.22)");
+      if (height >= 28) {
+        drawPixelRect(px + PIXEL * 2, y + PIXEL * 3.8, PIXEL * 2, PIXEL, "rgba(255, 255, 255, 0.08)");
+      }
+    }
+
+    if (oneWayDir === 1 || oneWayDir === -1) {
+      drawDirectionArrows(x, y, width, height, oneWayDir);
     }
   }
 
@@ -396,18 +463,18 @@
     drawPixelRect(900, 430, 260, 170, theme.mountainNear);
 
     // Floating pixel platforms
-    drawPlatform(220, 460, 220, 40, theme);
-    drawPlatform(580, 390, 200, 40, theme);
-    drawPlatform(900, 450, 220, 40, theme);
+    for (const plat of PLATFORMS) {
+      drawPlatform(plat.x, plat.y, plat.width, plat.height, theme, plat.oneWayDir);
+    }
 
     // Main ground
     drawPlatform(0, GROUND_Y, LOGICAL_WIDTH, 112, theme);
 
     // Collectible coins
-    drawCoin(290, 400);
-    drawCoin(340, 400);
-    drawCoin(660, 330);
-    drawCoin(990, 390);
+    drawCoin(318, GROUND_Y - 136);
+    drawCoin(544, GROUND_Y - 220);
+    drawCoin(778, GROUND_Y - 300);
+    drawCoin(1008, GROUND_Y - 208);
 
     // Pixel hero
     drawHeroSprite(state.player);
