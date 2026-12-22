@@ -83,8 +83,13 @@
 
   const titleOverlay = document.getElementById("titleOverlay");
   const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const victoryOverlay = document.getElementById("victoryOverlay");
   const startBtn = document.getElementById("startBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const gameOverRestartBtn = document.getElementById("gameOverRestartBtn");
+  const victoryRestartBtn = document.getElementById("victoryRestartBtn");
+  const muteBtn = document.getElementById("muteBtn");
   const restartBtn = document.getElementById("restartBtn");
   const level1Btn = document.getElementById("level1Btn");
   const level2Btn = document.getElementById("level2Btn");
@@ -94,6 +99,8 @@
   const timerValue = document.getElementById("timerValue");
   const finalScoreValue = document.getElementById("finalScoreValue");
   const completionTimeValue = document.getElementById("completionTimeValue");
+  const gameOverScoreValue = document.getElementById("gameOverScoreValue");
+  const victoryScoreValue = document.getElementById("victoryScoreValue");
 
   const LEVEL_THEMES = {
     1: {
@@ -168,6 +175,7 @@
     switchActivated: false,
     switchEnergy: MAX_SWITCH_ENERGY,
     noEnergyTimer: 0,
+    muted: false,
     player: createPlayer(),
     coins: LEVELS[1].coins.map((c) => ({ ...c, collected: false })),
     movingObstacles: LEVELS[1].movingObstacles.map((o) => ({ ...o })),
@@ -216,14 +224,29 @@
       level1Btn.classList.toggle("is-active", state.level === 1);
       level2Btn.classList.toggle("is-active", state.level === 2);
     }
+    if (muteBtn) {
+      muteBtn.textContent = state.muted ? "SOUND: OFF" : "SOUND: ON";
+    }
     if (titleOverlay) {
       titleOverlay.classList.toggle("is-hidden", state.screen !== "title");
     }
     if (levelCompleteOverlay) {
       levelCompleteOverlay.classList.toggle("is-hidden", state.screen !== "complete");
     }
+    if (gameOverOverlay) {
+      gameOverOverlay.classList.toggle("is-hidden", state.screen !== "gameover");
+    }
+    if (victoryOverlay) {
+      victoryOverlay.classList.toggle("is-hidden", state.screen !== "victory");
+    }
     if (finalScoreValue) {
       finalScoreValue.textContent = formatScore(state.score);
+    }
+    if (gameOverScoreValue) {
+      gameOverScoreValue.textContent = formatScore(state.score);
+    }
+    if (victoryScoreValue) {
+      victoryScoreValue.textContent = formatScore(state.score);
     }
     if (completionTimeValue) {
       const elapsed = Math.max(0, LEVEL_TIME_LIMIT - state.timerSeconds);
@@ -300,6 +323,11 @@
     syncHud();
   }
 
+  function toggleMute() {
+    state.muted = !state.muted;
+    syncHud();
+  }
+
   function bindEvents() {
     if (startBtn) {
       startBtn.addEventListener("click", startGame);
@@ -307,8 +335,20 @@
     if (nextLevelBtn) {
       nextLevelBtn.addEventListener("click", goToNextLevel);
     }
+    if (muteBtn) {
+      muteBtn.addEventListener("click", toggleMute);
+    }
     if (restartBtn) {
       restartBtn.addEventListener("click", restartGame);
+    }
+    if (gameOverRestartBtn) {
+      gameOverRestartBtn.addEventListener("click", restartGame);
+    }
+    if (victoryRestartBtn) {
+      victoryRestartBtn.addEventListener("click", () => {
+        state.level = 1;
+        restartGame();
+      });
     }
     if (level1Btn) {
       level1Btn.addEventListener("click", () => selectLevel(1));
@@ -358,6 +398,7 @@
         p.vy = p.jumpForce;
         p.onGround = false;
         p.standingPlatform = null;
+        playJumpSound();
       }
       keys.jumpPressed = false;
     } else {
@@ -486,6 +527,7 @@
           state.score += coin.value;
           syncHud();
           spawnCollectEffect(coin.x + coin.size * 0.5, coin.y + coin.size * 0.5);
+          playCollectSound();
         }
       }
     }
@@ -515,9 +557,10 @@
       const hitGoalX = p.x + p.width > goal.x && p.x < goal.x + goal.width;
       const hitGoalY = p.y + p.height > goal.y && p.y < goal.y + goal.height;
       if (goalUnlocked && hitGoalX && hitGoalY) {
-        state.screen = "complete";
         state.score += 500;
+        state.screen = state.level === 2 ? "victory" : "complete";
         syncHud();
+        playCompleteSound();
       }
     }
 
@@ -541,25 +584,58 @@
     }
   }
 
-  function playSwitchSound() {
+  let sharedAudioCtx = null;
+
+  function getAudioContext() {
+    if (state.muted) return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  }
+
+  function playTone(freqStart, freqEnd, duration, type = "square", volume = 0.07) {
+    const audioCtx = getAudioContext();
+    if (!audioCtx) return;
     try {
-      const audioCtx = new AudioCtx();
+      const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
-      osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.08);
-      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(freqEnd, now + duration);
+      }
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.22);
+      osc.start(now);
+      osc.stop(now + duration);
     } catch {
-      // Ignore audio errors if blocked by browser autoplay policy
+      // Ignore audio errors
     }
+  }
+
+  function playJumpSound() {
+    playTone(260, 520, 0.12, "square", 0.06);
+  }
+
+  function playCollectSound() {
+    playTone(880, 1320, 0.14, "triangle", 0.08);
+  }
+
+  function playSwitchSound() {
+    playTone(523.25, 783.99, 0.2, "square", 0.07);
+  }
+
+  function playCompleteSound() {
+    playTone(523.25, 1046.5, 0.35, "triangle", 0.09);
   }
 
   function spawnHitEffect(x, y) {
@@ -627,20 +703,23 @@
         timerValue.textContent = formatTime(state.timerSeconds);
       }
       if (state.timerSeconds <= 0) {
-        state.screen = "timeout";
+        state.screen = "gameover";
+        syncHud();
       }
     }
 
-    updatePlayer(dt);
+    if (state.screen === "ready" || state.screen === "title") {
+      updatePlayer(dt);
 
-    for (const obs of state.movingObstacles) {
-      obs.x += obs.speed * obs.dir * dt;
-      if (obs.x <= obs.minX) {
-        obs.x = obs.minX;
-        obs.dir = 1;
-      } else if (obs.x + obs.width >= obs.maxX) {
-        obs.x = obs.maxX - obs.width;
-        obs.dir = -1;
+      for (const obs of state.movingObstacles) {
+        obs.x += obs.speed * obs.dir * dt;
+        if (obs.x <= obs.minX) {
+          obs.x = obs.minX;
+          obs.dir = 1;
+        } else if (obs.x + obs.width >= obs.maxX) {
+          obs.x = obs.maxX - obs.width;
+          obs.dir = -1;
+        }
       }
     }
 

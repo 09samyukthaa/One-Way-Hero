@@ -43,6 +43,9 @@
         </div>
 
         <div class="hud-group hud-actions">
+          <button type="button" id="muteBtn" class="pixel-badge" aria-label="Toggle Sound">
+            SOUND: ON
+          </button>
           <button type="button" id="restartBtn" class="pixel-btn pixel-btn-danger">
             RESTART
           </button>
@@ -78,6 +81,40 @@
           </div>
           <button type="button" id="nextLevelBtn" class="pixel-btn pixel-btn-primary">
             NEXT LEVEL
+          </button>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameOverOverlay" class="title-overlay is-hidden" aria-label="Game Over">
+        <div class="title-card">
+          <p class="title-kicker">TRY AGAIN</p>
+          <h2 class="gameover-title">GAME OVER</h2>
+          <div class="complete-stats">
+            <div class="pixel-stat">
+              <span class="stat-label">FINAL SCORE</span>
+              <span id="gameOverScoreValue" class="stat-value">0000</span>
+            </div>
+          </div>
+          <button type="button" id="gameOverRestartBtn" class="pixel-btn pixel-btn-danger">
+            RESTART
+          </button>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="victoryOverlay" class="title-overlay is-hidden" aria-label="Victory">
+        <div class="title-card">
+          <p class="title-kicker">ALL STAGES CLEAR</p>
+          <h2 class="complete-title">VICTORY!</h2>
+          <div class="complete-stats">
+            <div class="pixel-stat">
+              <span class="stat-label">FINAL SCORE</span>
+              <span id="victoryScoreValue" class="stat-value">0000</span>
+            </div>
+          </div>
+          <button type="button" id="victoryRestartBtn" class="pixel-btn pixel-btn-primary">
+            PLAY AGAIN
           </button>
         </div>
       </section>
