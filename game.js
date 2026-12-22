@@ -22,6 +22,30 @@
     height: 56,
   };
 
+  const HAZARDS = [
+    { x: 410, y: GROUND_Y - 14, width: 140, height: 14 },
+    { x: 830, y: GROUND_Y - 14, width: 140, height: 14 },
+  ];
+
+  const BARRIERS = [
+    { x: 340, y: GROUND_Y - 36, width: 32, height: 36 },
+  ];
+
+  function createMovingObstacles() {
+    return [
+      {
+        x: 620,
+        y: GROUND_Y - 28,
+        width: 28,
+        height: 28,
+        minX: 590,
+        maxX: 780,
+        speed: 75,
+        dir: 1,
+      },
+    ];
+  }
+
   const canvas = document.getElementById("gameCanvas");
   if (!canvas) {
     throw new Error("Could not find #gameCanvas element.");
@@ -112,6 +136,7 @@
     lastTimestamp: 0,
     player: createPlayer(),
     coins: createCoins(),
+    movingObstacles: createMovingObstacles(),
     effects: [],
     blockedFeedbackTimer: 0,
     clouds: [
@@ -158,6 +183,7 @@
   function resetPlayer() {
     state.player = createPlayer();
     state.coins = createCoins();
+    state.movingObstacles = createMovingObstacles();
   }
 
   function startGame() {
@@ -283,6 +309,20 @@
       p.vx = 0;
     }
 
+    // Safe barrier horizontal collision
+    for (const bar of BARRIERS) {
+      const overlapsY = p.y + p.height > bar.y + 4 && p.y < bar.y + bar.height;
+      const overlapsX = p.x + p.width > bar.x && p.x < bar.x + bar.width;
+      if (overlapsX && overlapsY) {
+        if (p.vx > 0) {
+          p.x = bar.x - p.width;
+        } else if (p.vx < 0) {
+          p.x = bar.x + bar.width;
+        }
+        p.vx = 0;
+      }
+    }
+
     // Gravity & vertical movement
     const prevStandingPlatform = p.standingPlatform;
     const prevBottom = p.y + p.height;
@@ -312,11 +352,59 @@
       }
     }
 
+    // Safe barrier top landing
+    if (p.vy >= 0) {
+      for (const bar of BARRIERS) {
+        const overlapsX = p.x + p.width > bar.x && p.x < bar.x + bar.width;
+        const crossedTop = prevBottom <= bar.y + 12 && p.y + p.height >= bar.y;
+        if (overlapsX && crossedTop) {
+          p.y = bar.y - p.height;
+          p.vy = 0;
+          p.onGround = true;
+          break;
+        }
+      }
+    }
+
     // Ground landing detection
     if (p.y + p.height >= GROUND_Y) {
       p.y = GROUND_Y - p.height;
       p.vy = 0;
       p.onGround = true;
+    }
+
+    // Hazard zones & moving obstacle collision (respawn at Level 1 start)
+    if (state.screen === "ready") {
+      let hitHazard = false;
+      for (const haz of HAZARDS) {
+        if (
+          p.x + p.width > haz.x + 4 &&
+          p.x < haz.x + haz.width - 4 &&
+          p.y + p.height > haz.y + 2 &&
+          p.y < haz.y + haz.height
+        ) {
+          hitHazard = true;
+          break;
+        }
+      }
+      if (!hitHazard) {
+        for (const obs of state.movingObstacles) {
+          if (
+            p.x + p.width > obs.x + 4 &&
+            p.x < obs.x + obs.width - 4 &&
+            p.y + p.height > obs.y + 4 &&
+            p.y < obs.y + obs.height
+          ) {
+            hitHazard = true;
+            break;
+          }
+        }
+      }
+      if (hitHazard) {
+        spawnHitEffect(p.x + p.width * 0.5, p.y + p.height * 0.5);
+        state.player = createPlayer();
+        return;
+      }
     }
 
     // Coin collection
@@ -362,6 +450,23 @@
       p.animState = "run";
     } else {
       p.animState = "idle";
+    }
+  }
+
+  function spawnHitEffect(x, y) {
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (Math.PI * 2 * i) / 10;
+      const speed = 60 + Math.random() * 70;
+      state.effects.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 40,
+        size: 5 + Math.random() * 3,
+        life: 0.45,
+        maxLife: 0.45,
+        color: "#ef4444",
+      });
     }
   }
 
@@ -412,6 +517,17 @@
     }
 
     updatePlayer(dt);
+
+    for (const obs of state.movingObstacles) {
+      obs.x += obs.speed * obs.dir * dt;
+      if (obs.x <= obs.minX) {
+        obs.x = obs.minX;
+        obs.dir = 1;
+      } else if (obs.x + obs.width >= obs.maxX) {
+        obs.x = obs.maxX - obs.width;
+        obs.dir = -1;
+      }
+    }
 
     for (let i = state.effects.length - 1; i >= 0; i -= 1) {
       const fx = state.effects[i];
@@ -594,6 +710,32 @@
 
     // Main ground
     drawPlatform(0, GROUND_Y, LOGICAL_WIDTH, 112, theme);
+
+    // Hazard zones (pixel spikes)
+    for (const haz of HAZARDS) {
+      drawPixelRect(haz.x, haz.y + 6, haz.width, 8, "#dc2626");
+      for (let sx = haz.x + 2; sx < haz.x + haz.width - 8; sx += 14) {
+        drawPixelRect(sx, haz.y, 10, 8, "#f97316");
+        drawPixelRect(sx + 2, haz.y - 3, 6, 4, "#fde047");
+      }
+    }
+
+    // Safe barriers (stone/crate blocks)
+    for (const bar of BARRIERS) {
+      drawPixelRect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4, "#0b0e1a");
+      drawPixelRect(bar.x, bar.y, bar.width, bar.height, "#64748b");
+      drawPixelRect(bar.x + 4, bar.y + 4, bar.width - 8, bar.height - 8, "#475569");
+      drawPixelRect(bar.x, bar.y, bar.width, 5, "#94a3b8");
+    }
+
+    // Moving obstacles
+    for (const obs of state.movingObstacles) {
+      const bob = Math.round(Math.sin(state.elapsedTime * 8) * 2);
+      drawPixelRect(obs.x - 2, obs.y - 2 + bob, obs.width + 4, obs.height + 4, "#0b0e1a");
+      drawPixelRect(obs.x, obs.y + bob, obs.width, obs.height, "#e11d48");
+      drawPixelRect(obs.x + 4, obs.y + 6 + bob, 6, 6, "#fde047");
+      drawPixelRect(obs.x + obs.width - 10, obs.y + 6 + bob, 6, 6, "#fde047");
+    }
 
   function drawGuideLabel(x, y, text) {
     ctx.save();
