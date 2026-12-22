@@ -9,7 +9,7 @@
 
   const PLATFORMS = [
     { x: 240, y: GROUND_Y - 88, width: 180, height: 28, oneWayDir: 1 },
-    { x: 480, y: GROUND_Y - 172, width: 150, height: 24, oneWayDir: -1 },
+    { x: 480, y: GROUND_Y - 172, width: 150, height: 24, oneWayDir: null },
     { x: 690, y: GROUND_Y - 252, width: 200, height: 32, oneWayDir: 1 },
     { x: 950, y: GROUND_Y - 160, width: 140, height: 26, oneWayDir: null },
     { x: 1080, y: GROUND_Y - 82, width: 160, height: 28, oneWayDir: -1 },
@@ -94,6 +94,8 @@
     elapsedTime: 0,
     lastTimestamp: 0,
     player: createPlayer(),
+    effects: [],
+    blockedFeedbackTimer: 0,
     clouds: [
       { x: 140, y: 120, scale: 1, speed: 14 },
       { x: 560, y: 92, scale: 1.25, speed: 10 },
@@ -236,6 +238,7 @@
         const allowedDir = p.standingPlatform.oneWayDir;
         if ((allowedDir === 1 && p.vx < 0) || (allowedDir === -1 && p.vx > 0)) {
           p.vx = 0;
+          state.blockedFeedbackTimer = 0.18;
         }
       }
 
@@ -262,6 +265,7 @@
     }
 
     // Gravity & vertical movement
+    const prevStandingPlatform = p.standingPlatform;
     const prevBottom = p.y + p.height;
     p.vy += p.gravity * dt;
     p.y += p.vy * dt;
@@ -296,6 +300,16 @@
       p.onGround = true;
     }
 
+    // Spawn a small visual effect when crossing off a directional platform in its allowed direction
+    if (prevStandingPlatform && prevStandingPlatform.oneWayDir !== null && p.standingPlatform !== prevStandingPlatform) {
+      const dir = prevStandingPlatform.oneWayDir;
+      const crossedRight = dir === 1 && p.x >= prevStandingPlatform.x + prevStandingPlatform.width - p.width * 0.5;
+      const crossedLeft = dir === -1 && p.x + p.width <= prevStandingPlatform.x + p.width * 0.5;
+      if (crossedRight || crossedLeft) {
+        spawnCrossEffect(p.x + p.width * 0.5, p.y + p.height, dir);
+      }
+    }
+
     // Animation state
     if (!p.onGround) {
       p.animState = "jump";
@@ -306,8 +320,27 @@
     }
   }
 
+  function spawnCrossEffect(x, y, dir) {
+    const color = dir === 1 ? "#38bdf8" : "#fb923c";
+    for (let i = 0; i < 8; i += 1) {
+      state.effects.push({
+        x,
+        y: y - 4,
+        vx: dir * (40 + Math.random() * 90),
+        vy: -30 - Math.random() * 70,
+        size: 4 + Math.random() * 4,
+        life: 0.45,
+        maxLife: 0.45,
+        color,
+      });
+    }
+  }
+
   function update(dt) {
     state.elapsedTime += dt;
+    if (state.blockedFeedbackTimer > 0) {
+      state.blockedFeedbackTimer = Math.max(0, state.blockedFeedbackTimer - dt);
+    }
 
     if (state.screen === "ready") {
       state.timerSeconds += dt;
@@ -317,6 +350,17 @@
     }
 
     updatePlayer(dt);
+
+    for (let i = state.effects.length - 1; i >= 0; i -= 1) {
+      const fx = state.effects[i];
+      fx.x += fx.vx * dt;
+      fx.y += fx.vy * dt;
+      fx.vy += 220 * dt;
+      fx.life -= dt;
+      if (fx.life <= 0) {
+        state.effects.splice(i, 1);
+      }
+    }
 
     for (const cloud of state.clouds) {
       cloud.x += cloud.speed * dt;
@@ -339,35 +383,53 @@
     drawPixelRect(x + s * 4, y - s * 3, s * 3, s, color);
   }
 
-  function drawDirectionArrows(x, y, width, height, dir) {
-    const arrowColor = dir === 1 ? "#38bdf8" : "#fb923c";
+  function drawDirectionArrows(x, y, width, height, dir, isBlocked) {
+    const arrowColor = isBlocked ? "#ef4444" : dir === 1 ? "#38bdf8" : "#fb923c";
     const cy = Math.round(y + height * 0.5 + 3);
-    const step = 34;
+    const step = 32;
+    const scroll = ((state.elapsedTime * 28 * dir) % step + step) % step;
+    const pulse = 0.7 + 0.3 * Math.sin(state.elapsedTime * 5);
 
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 4, y, width - 8, height);
+    ctx.clip();
+
     ctx.fillStyle = arrowColor;
+    ctx.globalAlpha = pulse;
     ctx.font = 'bold 16px "Courier New", Courier, monospace';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
     const symbol = dir === 1 ? "▶" : "◀";
-    for (let ax = x + 22; ax <= x + width - 22; ax += step) {
+    for (let ax = x - step + scroll; ax <= x + width + step; ax += step) {
       ctx.fillText(symbol, ax, cy);
     }
     ctx.restore();
   }
 
-  function drawPlatform(x, y, width, height, theme, oneWayDir = null) {
-    // Crisp dark pixel border
-    drawPixelRect(x - 2, y - 2, width + 4, height + 4, "#0b0e1a");
+  function drawPlatform(x, y, width, height, theme, oneWayDir = null, isStandingOn = false) {
+    const isBlocked = isStandingOn && oneWayDir !== null && state.blockedFeedbackTimer > 0;
+
+    // Glowing border for directional platforms (red flash when blocked)
+    if (oneWayDir === 1 || oneWayDir === -1) {
+      ctx.save();
+      ctx.shadowColor = isBlocked ? "#ef4444" : oneWayDir === 1 ? "#38bdf8" : "#fb923c";
+      ctx.shadowBlur = isBlocked ? 18 : 12;
+      drawPixelRect(x - 3, y - 3, width + 6, height + 6, isBlocked ? "#ef4444" : oneWayDir === 1 ? "#0ea5e9" : "#f97316");
+      ctx.restore();
+    } else {
+      // Crisp dark pixel border
+      drawPixelRect(x - 2, y - 2, width + 4, height + 4, "#0b0e1a");
+    }
 
     // Dirt/stone body
     drawPixelRect(x, y, width, height, theme.dirt);
     drawPixelRect(x, y + PIXEL * 2, width, height - PIXEL * 2, theme.dirtDark);
 
     // Grass top & highlight (or directional top accent)
-    const topColor = oneWayDir === 1 ? "#0284c7" : oneWayDir === -1 ? "#ea580c" : theme.grass;
-    const topHighlight = oneWayDir === 1 ? "#38bdf8" : oneWayDir === -1 ? "#fb923c" : theme.grassHighlight;
+    const topColor = isBlocked ? "#dc2626" : oneWayDir === 1 ? "#0284c7" : oneWayDir === -1 ? "#ea580c" : theme.grass;
+    const topHighlight = isBlocked ? "#fca5a5" : oneWayDir === 1 ? "#38bdf8" : oneWayDir === -1 ? "#fb923c" : theme.grassHighlight;
     drawPixelRect(x, y, width, PIXEL * 2, topColor);
     drawPixelRect(x, y, width, PIXEL, topHighlight);
 
@@ -380,7 +442,7 @@
     }
 
     if (oneWayDir === 1 || oneWayDir === -1) {
-      drawDirectionArrows(x, y, width, height, oneWayDir);
+      drawDirectionArrows(x, y, width, height, oneWayDir, isBlocked);
     }
   }
 
@@ -464,7 +526,8 @@
 
     // Floating pixel platforms
     for (const plat of PLATFORMS) {
-      drawPlatform(plat.x, plat.y, plat.width, plat.height, theme, plat.oneWayDir);
+      const isStandingOn = state.player.standingPlatform === plat;
+      drawPlatform(plat.x, plat.y, plat.width, plat.height, theme, plat.oneWayDir, isStandingOn);
     }
 
     // Main ground
@@ -478,6 +541,14 @@
 
     // Pixel hero
     drawHeroSprite(state.player);
+
+    // Crossing particle effects
+    for (const fx of state.effects) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, fx.life / fx.maxLife);
+      drawPixelRect(fx.x, fx.y, fx.size, fx.size, fx.color);
+      ctx.restore();
+    }
   }
 
   function gameLoop(timestamp) {
