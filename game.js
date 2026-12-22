@@ -87,6 +87,7 @@
   const victoryOverlay = document.getElementById("victoryOverlay");
   const startBtn = document.getElementById("startBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const mainMenuBtn = document.getElementById("mainMenuBtn");
   const gameOverRestartBtn = document.getElementById("gameOverRestartBtn");
   const victoryRestartBtn = document.getElementById("victoryRestartBtn");
   const muteBtn = document.getElementById("muteBtn");
@@ -258,9 +259,12 @@
     state.player = createPlayer();
     state.coins = createCoins();
     state.movingObstacles = createMovingObstacles();
+    state.effects = [];
     state.switchActivated = false;
     state.switchEnergy = MAX_SWITCH_ENERGY;
+    state.blockedFeedbackTimer = 0;
     state.noEnergyTimer = 0;
+    resetKeys();
   }
 
   function startGame() {
@@ -272,6 +276,15 @@
   }
 
   function restartGame() {
+    state.score = 0;
+    state.timerSeconds = LEVEL_TIME_LIMIT;
+    state.screen = "ready";
+    resetPlayer();
+    syncHud();
+  }
+
+  function goToMainMenu() {
+    state.level = 1;
     state.score = 0;
     state.timerSeconds = LEVEL_TIME_LIMIT;
     state.screen = "title";
@@ -337,6 +350,9 @@
     }
     if (muteBtn) {
       muteBtn.addEventListener("click", toggleMute);
+    }
+    if (mainMenuBtn) {
+      mainMenuBtn.addEventListener("click", goToMainMenu);
     }
     if (restartBtn) {
       restartBtn.addEventListener("click", restartGame);
