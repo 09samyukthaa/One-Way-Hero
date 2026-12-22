@@ -8,12 +8,19 @@
   const GROUND_Y = LOGICAL_HEIGHT - 112;
 
   const PLATFORMS = [
-    { x: 240, y: GROUND_Y - 88, width: 180, height: 28, oneWayDir: 1 },
-    { x: 480, y: GROUND_Y - 172, width: 150, height: 24, oneWayDir: null },
-    { x: 690, y: GROUND_Y - 252, width: 200, height: 32, oneWayDir: 1 },
-    { x: 950, y: GROUND_Y - 160, width: 140, height: 26, oneWayDir: null },
-    { x: 1080, y: GROUND_Y - 82, width: 160, height: 28, oneWayDir: -1 },
+    { x: 200, y: GROUND_Y - 76, width: 170, height: 26, oneWayDir: null },
+    { x: 430, y: GROUND_Y - 148, width: 190, height: 28, oneWayDir: 1 },
+    { x: 680, y: GROUND_Y - 148, width: 160, height: 26, oneWayDir: null },
+    { x: 900, y: GROUND_Y - 220, width: 170, height: 28, oneWayDir: 1 },
+    { x: 1110, y: GROUND_Y - 220, width: 140, height: 28, oneWayDir: null },
   ];
+
+  const LEVEL1_GOAL = {
+    x: 1164,
+    y: GROUND_Y - 220 - 56,
+    width: 32,
+    height: 56,
+  };
 
   const canvas = document.getElementById("gameCanvas");
   if (!canvas) {
@@ -68,7 +75,7 @@
     const width = PIXEL * 4;
     const height = PIXEL * 8;
     return {
-      x: 120,
+      x: 80,
       y: GROUND_Y - height,
       width,
       height,
@@ -298,6 +305,17 @@
       p.y = GROUND_Y - p.height;
       p.vy = 0;
       p.onGround = true;
+    }
+
+    // Finish point detection
+    if (state.screen === "ready" && state.level === 1) {
+      const hitGoalX = p.x + p.width > LEVEL1_GOAL.x && p.x < LEVEL1_GOAL.x + LEVEL1_GOAL.width;
+      const hitGoalY = p.y + p.height > LEVEL1_GOAL.y && p.y < LEVEL1_GOAL.y + LEVEL1_GOAL.height;
+      if (hitGoalX && hitGoalY) {
+        state.screen = "complete";
+        state.score += 500;
+        syncHud();
+      }
     }
 
     // Spawn a small visual effect when crossing off a directional platform in its allowed direction
@@ -533,11 +551,67 @@
     // Main ground
     drawPlatform(0, GROUND_Y, LOGICAL_WIDTH, 112, theme);
 
+  function drawGuideLabel(x, y, text) {
+    ctx.save();
+    ctx.font = 'bold 14px "Courier New", Courier, monospace';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "rgba(11, 14, 26, 0.78)";
+    const textWidth = ctx.measureText(text).width + 18;
+    ctx.fillRect(Math.round(x - textWidth / 2), Math.round(y - 13), Math.round(textWidth), 26);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(text, x, y + 1);
+    ctx.restore();
+  }
+
+  function drawGoalFlag(goal) {
+    const wave = Math.round(Math.sin(state.elapsedTime * 5) * 3);
+    // Flag pole
+    drawPixelRect(goal.x, goal.y, 6, goal.height, "#e2e8f0");
+    // Flag banner
+    drawPixelRect(goal.x + 6, goal.y + 4, 26, 18 + wave * 0.2, "#22c55e");
+    drawPixelRect(goal.x + 10, goal.y + 8, 16, 10, "#86efac");
+    drawGuideLabel(goal.x + 16, goal.y - 18, "GOAL");
+  }
+
+  function drawLevelCompleteBanner() {
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 14, 26, 0.72)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    const boxW = 460;
+    const boxH = 150;
+    const bx = (LOGICAL_WIDTH - boxW) / 2;
+    const by = (LOGICAL_HEIGHT - boxH) / 2;
+
+    drawPixelRect(bx - 4, by - 4, boxW + 8, boxH + 8, "#22c55e");
+    drawPixelRect(bx, by, boxW, boxH, "#11182e");
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = '900 34px "Courier New", Courier, monospace';
+    ctx.fillStyle = "#fde047";
+    ctx.fillText("LEVEL 1 COMPLETE!", LOGICAL_WIDTH / 2, by + 56);
+
+    ctx.font = 'bold 16px "Courier New", Courier, monospace';
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("PRESS RESTART TO PLAY AGAIN", LOGICAL_WIDTH / 2, by + 106);
+    ctx.restore();
+  }
+
     // Collectible coins
-    drawCoin(318, GROUND_Y - 136);
-    drawCoin(544, GROUND_Y - 220);
-    drawCoin(778, GROUND_Y - 300);
-    drawCoin(1008, GROUND_Y - 208);
+    drawCoin(272, GROUND_Y - 124);
+    drawCoin(512, GROUND_Y - 196);
+    drawCoin(748, GROUND_Y - 196);
+    drawCoin(972, GROUND_Y - 268);
+
+    // Guided Level 1 markers & short instructions
+    if (state.level === 1) {
+      drawGuideLabel(96, GROUND_Y - 18, "START");
+      drawGuideLabel(250, GROUND_Y + 34, "MOVE: ← → / A D   JUMP: SPACE / ↑");
+      drawGuideLabel(525, GROUND_Y - 186, "ONE-WAY ▶ : FOLLOW THE ARROWS");
+      drawGoalFlag(LEVEL1_GOAL);
+    }
 
     // Pixel hero
     drawHeroSprite(state.player);
@@ -548,6 +622,10 @@
       ctx.globalAlpha = Math.max(0, fx.life / fx.maxLife);
       drawPixelRect(fx.x, fx.y, fx.size, fx.size, fx.color);
       ctx.restore();
+    }
+
+    if (state.screen === "complete") {
+      drawLevelCompleteBanner();
     }
   }
 
