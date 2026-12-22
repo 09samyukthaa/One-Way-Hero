@@ -8,43 +8,66 @@
   const GROUND_Y = LOGICAL_HEIGHT - 112;
   const LEVEL_TIME_LIMIT = 60;
 
-  const PLATFORMS = [
-    { x: 200, y: GROUND_Y - 76, width: 170, height: 26, oneWayDir: null },
-    { x: 430, y: GROUND_Y - 148, width: 190, height: 28, oneWayDir: 1 },
-    { x: 680, y: GROUND_Y - 148, width: 160, height: 26, oneWayDir: null },
-    { x: 900, y: GROUND_Y - 220, width: 170, height: 28, oneWayDir: 1 },
-    { x: 1110, y: GROUND_Y - 220, width: 140, height: 28, oneWayDir: null },
-  ];
-
-  const LEVEL1_GOAL = {
-    x: 1164,
-    y: GROUND_Y - 220 - 56,
-    width: 32,
-    height: 56,
+  const LEVELS = {
+    1: {
+      platforms: [
+        { x: 200, y: GROUND_Y - 76, width: 170, height: 26, oneWayDir: null },
+        { x: 430, y: GROUND_Y - 148, width: 190, height: 28, oneWayDir: 1 },
+        { x: 680, y: GROUND_Y - 148, width: 160, height: 26, oneWayDir: null },
+        { x: 900, y: GROUND_Y - 220, width: 170, height: 28, oneWayDir: 1 },
+        { x: 1110, y: GROUND_Y - 220, width: 140, height: 28, oneWayDir: null },
+      ],
+      goal: { x: 1164, y: GROUND_Y - 220 - 56, width: 32, height: 56 },
+      hazards: [
+        { x: 410, y: GROUND_Y - 14, width: 140, height: 14 },
+        { x: 830, y: GROUND_Y - 14, width: 140, height: 14 },
+      ],
+      barriers: [
+        { x: 340, y: GROUND_Y - 36, width: 32, height: 36 },
+      ],
+      coins: [
+        { x: 272, y: GROUND_Y - 124, size: PIXEL * 3, value: 100 },
+        { x: 512, y: GROUND_Y - 196, size: PIXEL * 3, value: 100 },
+        { x: 748, y: GROUND_Y - 196, size: PIXEL * 3, value: 100 },
+        { x: 972, y: GROUND_Y - 268, size: PIXEL * 3, value: 100 },
+      ],
+      movingObstacles: [
+        { x: 620, y: GROUND_Y - 28, width: 28, height: 28, minX: 590, maxX: 780, speed: 75, dir: 1 },
+      ],
+      switchObj: null,
+    },
+    2: {
+      platforms: [
+        { x: 180, y: GROUND_Y - 84, width: 150, height: 26, oneWayDir: 1 },
+        { x: 390, y: GROUND_Y - 164, width: 170, height: 26, oneWayDir: null },
+        { x: 610, y: GROUND_Y - 244, width: 170, height: 28, oneWayDir: 1 },
+        { x: 840, y: GROUND_Y - 172, width: 150, height: 26, oneWayDir: -1 },
+        { x: 1050, y: GROUND_Y - 236, width: 170, height: 28, oneWayDir: null },
+      ],
+      goal: { x: 1120, y: GROUND_Y - 236 - 56, width: 32, height: 56 },
+      hazards: [
+        { x: 340, y: GROUND_Y - 14, width: 160, height: 14 },
+        { x: 760, y: GROUND_Y - 14, width: 180, height: 14 },
+      ],
+      barriers: [
+        { x: 1010, y: GROUND_Y - 40, width: 32, height: 40 },
+      ],
+      coins: [
+        { x: 244, y: GROUND_Y - 132, size: PIXEL * 3, value: 100 },
+        { x: 682, y: GROUND_Y - 292, size: PIXEL * 3, value: 100 },
+        { x: 902, y: GROUND_Y - 220, size: PIXEL * 3, value: 100 },
+        { x: 1080, y: GROUND_Y - 284, size: PIXEL * 3, value: 100 },
+      ],
+      movingObstacles: [
+        { x: 540, y: GROUND_Y - 28, width: 28, height: 28, minX: 520, maxX: 730, speed: 95, dir: 1 },
+        { x: 630, y: GROUND_Y - 244 - 28, width: 24, height: 24, minX: 620, maxX: 755, speed: 60, dir: 1 },
+      ],
+      switchObj: { x: 460, y: GROUND_Y - 164 - 16, width: 28, height: 16 },
+    },
   };
 
-  const HAZARDS = [
-    { x: 410, y: GROUND_Y - 14, width: 140, height: 14 },
-    { x: 830, y: GROUND_Y - 14, width: 140, height: 14 },
-  ];
-
-  const BARRIERS = [
-    { x: 340, y: GROUND_Y - 36, width: 32, height: 36 },
-  ];
-
-  function createMovingObstacles() {
-    return [
-      {
-        x: 620,
-        y: GROUND_Y - 28,
-        width: 28,
-        height: 28,
-        minX: 590,
-        maxX: 780,
-        speed: 75,
-        dir: 1,
-      },
-    ];
+  function getLevelData() {
+    return LEVELS[state.level] || LEVELS[1];
   }
 
   const canvas = document.getElementById("gameCanvas");
@@ -124,13 +147,13 @@
   }
 
   function createCoins() {
-    const size = PIXEL * 3;
-    return [
-      { x: 272, y: GROUND_Y - 124, size, value: 100, collected: false },
-      { x: 512, y: GROUND_Y - 196, size, value: 100, collected: false },
-      { x: 748, y: GROUND_Y - 196, size, value: 100, collected: false },
-      { x: 972, y: GROUND_Y - 268, size, value: 100, collected: false },
-    ];
+    const levelData = LEVELS[state ? state.level : 1] || LEVELS[1];
+    return levelData.coins.map((c) => ({ ...c, collected: false }));
+  }
+
+  function createMovingObstacles() {
+    const levelData = LEVELS[state ? state.level : 1] || LEVELS[1];
+    return levelData.movingObstacles.map((o) => ({ ...o }));
   }
 
   const state = {
@@ -140,9 +163,10 @@
     timerSeconds: LEVEL_TIME_LIMIT,
     elapsedTime: 0,
     lastTimestamp: 0,
+    switchActivated: false,
     player: createPlayer(),
-    coins: createCoins(),
-    movingObstacles: createMovingObstacles(),
+    coins: LEVELS[1].coins.map((c) => ({ ...c, collected: false })),
+    movingObstacles: LEVELS[1].movingObstacles.map((o) => ({ ...o })),
     effects: [],
     blockedFeedbackTimer: 0,
     clouds: [
@@ -204,6 +228,7 @@
     state.player = createPlayer();
     state.coins = createCoins();
     state.movingObstacles = createMovingObstacles();
+    state.switchActivated = false;
   }
 
   function startGame() {
@@ -341,8 +366,10 @@
       p.vx = 0;
     }
 
+    const levelData = getLevelData();
+
     // Safe barrier horizontal collision
-    for (const bar of BARRIERS) {
+    for (const bar of levelData.barriers) {
       const overlapsY = p.y + p.height > bar.y + 4 && p.y < bar.y + bar.height;
       const overlapsX = p.x + p.width > bar.x && p.x < bar.x + bar.width;
       if (overlapsX && overlapsY) {
@@ -371,7 +398,7 @@
 
     // Platform landing detection (one-way from above)
     if (p.vy >= 0) {
-      for (const plat of PLATFORMS) {
+      for (const plat of levelData.platforms) {
         const overlapsX = p.x + p.width > plat.x && p.x < plat.x + plat.width;
         const crossedTop = prevBottom <= plat.y + 12 && p.y + p.height >= plat.y;
         if (overlapsX && crossedTop) {
@@ -386,7 +413,7 @@
 
     // Safe barrier top landing
     if (p.vy >= 0) {
-      for (const bar of BARRIERS) {
+      for (const bar of levelData.barriers) {
         const overlapsX = p.x + p.width > bar.x && p.x < bar.x + bar.width;
         const crossedTop = prevBottom <= bar.y + 12 && p.y + p.height >= bar.y;
         if (overlapsX && crossedTop) {
@@ -408,7 +435,7 @@
     // Hazard zones & moving obstacle collision (respawn at Level 1 start)
     if (state.screen === "ready") {
       let hitHazard = false;
-      for (const haz of HAZARDS) {
+      for (const haz of levelData.hazards) {
         if (
           p.x + p.width > haz.x + 4 &&
           p.x < haz.x + haz.width - 4 &&
@@ -454,11 +481,24 @@
       }
     }
 
+    // Environmental switch activation (Level 2)
+    if (state.screen === "ready" && levelData.switchObj && !state.switchActivated) {
+      const sw = levelData.switchObj;
+      const hitSwX = p.x + p.width > sw.x && p.x < sw.x + sw.width;
+      const hitSwY = p.y + p.height > sw.y && p.y < sw.y + sw.height;
+      if (hitSwX && hitSwY) {
+        state.switchActivated = true;
+        spawnCollectEffect(sw.x + sw.width * 0.5, sw.y);
+      }
+    }
+
     // Finish point detection
-    if (state.screen === "ready" && state.level === 1) {
-      const hitGoalX = p.x + p.width > LEVEL1_GOAL.x && p.x < LEVEL1_GOAL.x + LEVEL1_GOAL.width;
-      const hitGoalY = p.y + p.height > LEVEL1_GOAL.y && p.y < LEVEL1_GOAL.y + LEVEL1_GOAL.height;
-      if (hitGoalX && hitGoalY) {
+    if (state.screen === "ready") {
+      const goal = levelData.goal;
+      const goalUnlocked = !levelData.switchObj || state.switchActivated;
+      const hitGoalX = p.x + p.width > goal.x && p.x < goal.x + goal.width;
+      const hitGoalY = p.y + p.height > goal.y && p.y < goal.y + goal.height;
+      if (goalUnlocked && hitGoalX && hitGoalY) {
         state.screen = "complete";
         state.score += 500;
         syncHud();
@@ -715,6 +755,7 @@
 
   function render() {
     const theme = LEVEL_THEMES[state.level];
+    const levelData = getLevelData();
 
     // Stepped pixel-art sky bands
     drawPixelRect(0, 0, LOGICAL_WIDTH, 240, theme.skyTop);
@@ -738,7 +779,7 @@
     drawPixelRect(900, 430, 260, 170, theme.mountainNear);
 
     // Floating pixel platforms
-    for (const plat of PLATFORMS) {
+    for (const plat of levelData.platforms) {
       const isStandingOn = state.player.standingPlatform === plat;
       drawPlatform(plat.x, plat.y, plat.width, plat.height, theme, plat.oneWayDir, isStandingOn);
     }
@@ -747,7 +788,7 @@
     drawPlatform(0, GROUND_Y, LOGICAL_WIDTH, 112, theme);
 
     // Hazard zones (pixel spikes)
-    for (const haz of HAZARDS) {
+    for (const haz of levelData.hazards) {
       drawPixelRect(haz.x, haz.y + 6, haz.width, 8, "#dc2626");
       for (let sx = haz.x + 2; sx < haz.x + haz.width - 8; sx += 14) {
         drawPixelRect(sx, haz.y, 10, 8, "#f97316");
@@ -756,11 +797,25 @@
     }
 
     // Safe barriers (stone/crate blocks)
-    for (const bar of BARRIERS) {
+    for (const bar of levelData.barriers) {
       drawPixelRect(bar.x - 2, bar.y - 2, bar.width + 4, bar.height + 4, "#0b0e1a");
       drawPixelRect(bar.x, bar.y, bar.width, bar.height, "#64748b");
       drawPixelRect(bar.x + 4, bar.y + 4, bar.width - 8, bar.height - 8, "#475569");
       drawPixelRect(bar.x, bar.y, bar.width, 5, "#94a3b8");
+    }
+
+    // Environmental switch (Level 2)
+    if (levelData.switchObj) {
+      const sw = levelData.switchObj;
+      drawPixelRect(sw.x - 2, sw.y + 4, sw.width + 4, sw.height - 2, "#0b0e1a");
+      drawPixelRect(
+        sw.x,
+        state.switchActivated ? sw.y + 8 : sw.y,
+        sw.width,
+        state.switchActivated ? 8 : sw.height,
+        state.switchActivated ? "#22c55e" : "#facc15"
+      );
+      drawGuideLabel(sw.x + sw.width * 0.5, sw.y - 18, state.switchActivated ? "OPEN!" : "SWITCH");
     }
 
     // Moving obstacles
@@ -852,13 +907,13 @@
       }
     }
 
-    // Guided Level 1 markers & short instructions
+    // Guided Level 1 markers & Goal Flag
     if (state.level === 1) {
       drawGuideLabel(96, GROUND_Y - 18, "START");
       drawGuideLabel(250, GROUND_Y + 34, "MOVE: ← → / A D   JUMP: SPACE / ↑");
       drawGuideLabel(525, GROUND_Y - 186, "ONE-WAY ▶ : FOLLOW THE ARROWS");
-      drawGoalFlag(LEVEL1_GOAL);
     }
+    drawGoalFlag(levelData.goal);
 
     // Pixel hero
     drawHeroSprite(state.player);
