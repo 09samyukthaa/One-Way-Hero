@@ -58,13 +58,17 @@
   }
 
   const titleOverlay = document.getElementById("titleOverlay");
+  const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
   const startBtn = document.getElementById("startBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const restartBtn = document.getElementById("restartBtn");
   const level1Btn = document.getElementById("level1Btn");
   const level2Btn = document.getElementById("level2Btn");
   const scoreValue = document.getElementById("scoreValue");
   const itemsValue = document.getElementById("itemsValue");
   const timerValue = document.getElementById("timerValue");
+  const finalScoreValue = document.getElementById("finalScoreValue");
+  const completionTimeValue = document.getElementById("completionTimeValue");
 
   const LEVEL_THEMES = {
     1: {
@@ -184,6 +188,16 @@
     if (titleOverlay) {
       titleOverlay.classList.toggle("is-hidden", state.screen !== "title");
     }
+    if (levelCompleteOverlay) {
+      levelCompleteOverlay.classList.toggle("is-hidden", state.screen !== "complete");
+    }
+    if (finalScoreValue) {
+      finalScoreValue.textContent = formatScore(state.score);
+    }
+    if (completionTimeValue) {
+      const elapsed = Math.max(0, LEVEL_TIME_LIMIT - state.timerSeconds);
+      completionTimeValue.textContent = formatTime(elapsed);
+    }
   }
 
   function resetPlayer() {
@@ -244,9 +258,20 @@
     keys.jumpPressed = false;
   }
 
+  function goToNextLevel() {
+    state.level = 2;
+    state.timerSeconds = LEVEL_TIME_LIMIT;
+    state.screen = "ready";
+    resetPlayer();
+    syncHud();
+  }
+
   function bindEvents() {
     if (startBtn) {
       startBtn.addEventListener("click", startGame);
+    }
+    if (nextLevelBtn) {
+      nextLevelBtn.addEventListener("click", goToNextLevel);
     }
     if (restartBtn) {
       restartBtn.addEventListener("click", restartGame);
@@ -846,9 +871,8 @@
       ctx.restore();
     }
 
-    if (state.screen === "complete") {
-      drawLevelCompleteBanner();
-    } else if (state.screen === "timeout") {
+    // Level complete overlay is handled in HTML; keep timeout banner on canvas
+    if (state.screen === "timeout") {
       drawTimeoutBanner();
     }
   }
