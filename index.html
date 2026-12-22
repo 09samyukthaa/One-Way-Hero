@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONE WAY HERO</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="viewport">
+    <div class="game-container">
+      <canvas id="gameCanvas" aria-label="ONE WAY HERO Game Canvas"></canvas>
+
+      <!-- Top HUD Bar -->
+      <header class="hud-bar" aria-label="Game HUD">
+        <div class="hud-group hud-levels" role="group" aria-label="Level Indicators">
+          <button type="button" id="level1Btn" class="pixel-badge is-active" data-level="1">
+            LVL 1
+          </button>
+          <button type="button" id="level2Btn" class="pixel-badge" data-level="2">
+            LVL 2
+          </button>
+        </div>
+
+        <div class="hud-group hud-stats">
+          <div class="pixel-stat" aria-label="Score">
+            <span class="stat-label">SCORE</span>
+            <span id="scoreValue" class="stat-value">0000</span>
+          </div>
+          <div class="pixel-stat" aria-label="Timer">
+            <span class="stat-label">TIME</span>
+            <span id="timerValue" class="stat-value">00:00</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-actions">
+          <button type="button" id="restartBtn" class="pixel-btn pixel-btn-danger">
+            RESTART
+          </button>
+        </div>
+      </header>
+
+      <!-- Title Screen Overlay -->
+      <section id="titleOverlay" class="title-overlay" aria-label="Title Screen">
+        <div class="title-card">
+          <p class="title-kicker">2D PIXEL PLATFORMER</p>
+          <h1 class="game-title">ONE WAY HERO</h1>
+          <p class="title-tagline">NO TURNING BACK</p>
+          <button type="button" id="startBtn" class="pixel-btn pixel-btn-primary">
+            START GAME
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
