@@ -6,6 +6,7 @@
   const MAX_DELTA_SECONDS = 0.05;
   const PIXEL = 8;
   const GROUND_Y = LOGICAL_HEIGHT - 112;
+  const LEVEL_TIME_LIMIT = 60;
 
   const PLATFORMS = [
     { x: 200, y: GROUND_Y - 76, width: 170, height: 26, oneWayDir: null },
@@ -62,6 +63,7 @@
   const level1Btn = document.getElementById("level1Btn");
   const level2Btn = document.getElementById("level2Btn");
   const scoreValue = document.getElementById("scoreValue");
+  const itemsValue = document.getElementById("itemsValue");
   const timerValue = document.getElementById("timerValue");
 
   const LEVEL_THEMES = {
@@ -131,7 +133,7 @@
     screen: "title",
     level: 1,
     score: 0,
-    timerSeconds: 0,
+    timerSeconds: LEVEL_TIME_LIMIT,
     elapsedTime: 0,
     lastTimestamp: 0,
     player: createPlayer(),
@@ -168,6 +170,10 @@
     if (scoreValue) {
       scoreValue.textContent = formatScore(state.score);
     }
+    if (itemsValue) {
+      const collectedCount = state.coins.filter((c) => c.collected).length;
+      itemsValue.textContent = `${collectedCount}/${state.coins.length}`;
+    }
     if (timerValue) {
       timerValue.textContent = formatTime(state.timerSeconds);
     }
@@ -188,14 +194,15 @@
 
   function startGame() {
     state.screen = "ready";
-    state.timerSeconds = 0;
+    state.score = 0;
+    state.timerSeconds = LEVEL_TIME_LIMIT;
     resetPlayer();
     syncHud();
   }
 
   function restartGame() {
     state.score = 0;
-    state.timerSeconds = 0;
+    state.timerSeconds = LEVEL_TIME_LIMIT;
     state.screen = "title";
     resetPlayer();
     syncHud();
@@ -510,9 +517,12 @@
     }
 
     if (state.screen === "ready") {
-      state.timerSeconds += dt;
+      state.timerSeconds = Math.max(0, state.timerSeconds - dt);
       if (timerValue) {
         timerValue.textContent = formatTime(state.timerSeconds);
+      }
+      if (state.timerSeconds <= 0) {
+        state.screen = "timeout";
       }
     }
 
@@ -785,6 +795,31 @@
     ctx.restore();
   }
 
+  function drawTimeoutBanner() {
+    ctx.save();
+    ctx.fillStyle = "rgba(11, 14, 26, 0.72)";
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+    const boxW = 460;
+    const boxH = 150;
+    const bx = (LOGICAL_WIDTH - boxW) / 2;
+    const by = (LOGICAL_HEIGHT - boxH) / 2;
+
+    drawPixelRect(bx - 4, by - 4, boxW + 8, boxH + 8, "#ef4444");
+    drawPixelRect(bx, by, boxW, boxH, "#11182e");
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = '900 34px "Courier New", Courier, monospace';
+    ctx.fillStyle = "#fca5a5";
+    ctx.fillText("TIME'S UP!", LOGICAL_WIDTH / 2, by + 56);
+
+    ctx.font = 'bold 16px "Courier New", Courier, monospace';
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText("PRESS RESTART TO TRY AGAIN", LOGICAL_WIDTH / 2, by + 106);
+    ctx.restore();
+  }
+
     // Collectible coins
     for (const coin of state.coins) {
       if (!coin.collected) {
@@ -813,6 +848,8 @@
 
     if (state.screen === "complete") {
       drawLevelCompleteBanner();
+    } else if (state.screen === "timeout") {
+      drawTimeoutBanner();
     }
   }
 
