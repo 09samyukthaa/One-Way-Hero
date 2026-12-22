@@ -489,6 +489,7 @@
       if (hitSwX && hitSwY) {
         state.switchActivated = true;
         spawnCollectEffect(sw.x + sw.width * 0.5, sw.y);
+        playSwitchSound();
       }
     }
 
@@ -522,6 +523,27 @@
       p.animState = "run";
     } else {
       p.animState = "idle";
+    }
+  }
+
+  function playSwitchSound() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      const audioCtx = new AudioCtx();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.22);
+    } catch {
+      // Ignore audio errors if blocked by browser autoplay policy
     }
   }
 
