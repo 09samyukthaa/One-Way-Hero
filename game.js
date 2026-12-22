@@ -7,6 +7,7 @@
   const PIXEL = 8;
   const GROUND_Y = LOGICAL_HEIGHT - 112;
   const LEVEL_TIME_LIMIT = 60;
+  const MAX_SWITCH_ENERGY = 1;
 
   const LEVELS = {
     1: {
@@ -89,6 +90,7 @@
   const level2Btn = document.getElementById("level2Btn");
   const scoreValue = document.getElementById("scoreValue");
   const itemsValue = document.getElementById("itemsValue");
+  const energyValue = document.getElementById("energyValue");
   const timerValue = document.getElementById("timerValue");
   const finalScoreValue = document.getElementById("finalScoreValue");
   const completionTimeValue = document.getElementById("completionTimeValue");
@@ -164,6 +166,8 @@
     elapsedTime: 0,
     lastTimestamp: 0,
     switchActivated: false,
+    switchEnergy: MAX_SWITCH_ENERGY,
+    noEnergyTimer: 0,
     player: createPlayer(),
     coins: LEVELS[1].coins.map((c) => ({ ...c, collected: false })),
     movingObstacles: LEVELS[1].movingObstacles.map((o) => ({ ...o })),
@@ -202,6 +206,9 @@
       const collectedCount = state.coins.filter((c) => c.collected).length;
       itemsValue.textContent = `${collectedCount}/${state.coins.length}`;
     }
+    if (energyValue) {
+      energyValue.textContent = state.level === 2 ? `${state.switchEnergy}/${MAX_SWITCH_ENERGY}` : "--";
+    }
     if (timerValue) {
       timerValue.textContent = formatTime(state.timerSeconds);
     }
@@ -229,6 +236,8 @@
     state.coins = createCoins();
     state.movingObstacles = createMovingObstacles();
     state.switchActivated = false;
+    state.switchEnergy = MAX_SWITCH_ENERGY;
+    state.noEnergyTimer = 0;
   }
 
   function startGame() {
@@ -481,15 +490,21 @@
       }
     }
 
-    // Environmental switch activation (Level 2)
+    // Environmental switch activation (Level 2) with strict resource cap
     if (state.screen === "ready" && levelData.switchObj && !state.switchActivated) {
       const sw = levelData.switchObj;
       const hitSwX = p.x + p.width > sw.x && p.x < sw.x + sw.width;
       const hitSwY = p.y + p.height > sw.y && p.y < sw.y + sw.height;
       if (hitSwX && hitSwY) {
-        state.switchActivated = true;
-        spawnCollectEffect(sw.x + sw.width * 0.5, sw.y);
-        playSwitchSound();
+        if (state.switchEnergy > 0) {
+          state.switchEnergy -= 1;
+          state.switchActivated = true;
+          syncHud();
+          spawnCollectEffect(sw.x + sw.width * 0.5, sw.y);
+          playSwitchSound();
+        } else {
+          state.noEnergyTimer = 1.2;
+        }
       }
     }
 
@@ -601,6 +616,9 @@
     state.elapsedTime += dt;
     if (state.blockedFeedbackTimer > 0) {
       state.blockedFeedbackTimer = Math.max(0, state.blockedFeedbackTimer - dt);
+    }
+    if (state.noEnergyTimer > 0) {
+      state.noEnergyTimer = Math.max(0, state.noEnergyTimer - dt);
     }
 
     if (state.screen === "ready") {
@@ -838,6 +856,9 @@
         state.switchActivated ? "#22c55e" : "#facc15"
       );
       drawGuideLabel(sw.x + sw.width * 0.5, sw.y - 18, state.switchActivated ? "OPEN!" : "SWITCH");
+      if (state.noEnergyTimer > 0) {
+        drawGuideLabel(sw.x + sw.width * 0.5, sw.y - 46, "NO ENERGY!");
+      }
     }
 
     // Moving obstacles
