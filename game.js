@@ -93,6 +93,16 @@
     };
   }
 
+  function createCoins() {
+    const size = PIXEL * 3;
+    return [
+      { x: 272, y: GROUND_Y - 124, size, value: 100, collected: false },
+      { x: 512, y: GROUND_Y - 196, size, value: 100, collected: false },
+      { x: 748, y: GROUND_Y - 196, size, value: 100, collected: false },
+      { x: 972, y: GROUND_Y - 268, size, value: 100, collected: false },
+    ];
+  }
+
   const state = {
     screen: "title",
     level: 1,
@@ -101,6 +111,7 @@
     elapsedTime: 0,
     lastTimestamp: 0,
     player: createPlayer(),
+    coins: createCoins(),
     effects: [],
     blockedFeedbackTimer: 0,
     clouds: [
@@ -146,6 +157,7 @@
 
   function resetPlayer() {
     state.player = createPlayer();
+    state.coins = createCoins();
   }
 
   function startGame() {
@@ -307,6 +319,21 @@
       p.onGround = true;
     }
 
+    // Coin collection
+    if (state.screen === "ready") {
+      for (const coin of state.coins) {
+        if (coin.collected) continue;
+        const hitX = p.x + p.width > coin.x && p.x < coin.x + coin.size;
+        const hitY = p.y + p.height > coin.y && p.y < coin.y + coin.size;
+        if (hitX && hitY) {
+          coin.collected = true;
+          state.score += coin.value;
+          syncHud();
+          spawnCollectEffect(coin.x + coin.size * 0.5, coin.y + coin.size * 0.5);
+        }
+      }
+    }
+
     // Finish point detection
     if (state.screen === "ready" && state.level === 1) {
       const hitGoalX = p.x + p.width > LEVEL1_GOAL.x && p.x < LEVEL1_GOAL.x + LEVEL1_GOAL.width;
@@ -335,6 +362,23 @@
       p.animState = "run";
     } else {
       p.animState = "idle";
+    }
+  }
+
+  function spawnCollectEffect(x, y) {
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (Math.PI * 2 * i) / 10;
+      const speed = 50 + Math.random() * 60;
+      state.effects.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 30,
+        size: 4 + Math.random() * 3,
+        life: 0.4,
+        maxLife: 0.4,
+        color: "#fde047",
+      });
     }
   }
 
@@ -600,10 +644,11 @@
   }
 
     // Collectible coins
-    drawCoin(272, GROUND_Y - 124);
-    drawCoin(512, GROUND_Y - 196);
-    drawCoin(748, GROUND_Y - 196);
-    drawCoin(972, GROUND_Y - 268);
+    for (const coin of state.coins) {
+      if (!coin.collected) {
+        drawCoin(coin.x, coin.y);
+      }
+    }
 
     // Guided Level 1 markers & short instructions
     if (state.level === 1) {
